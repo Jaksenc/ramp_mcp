@@ -24,6 +24,8 @@ from ramp_mcp.tools import (
     ramp_client,
 )
 
+DEFAULT_SCOPES = "transactions:read,reimbursements:read,bills:read"
+
 server = FastMCP(
     "ramp-mcp",
     instructions="""
@@ -54,20 +56,63 @@ scope_to_tools_mapping = {
 }
 
 
+def _normalize_http_path(path: str) -> str:
+    return path if path.startswith("/") else f"/{path}"
+
+
+def _configure_http_transport(
+    mcp_server: FastMCP, host: str, port: int, path: str
+) -> None:
+    mcp_server.settings.host = host
+    mcp_server.settings.port = port
+    mcp_server.settings.streamable_http_path = _normalize_http_path(path)
+
+
 @click.command()
 @click.option(
     "--scopes",
     "-s",
     type=click.STRING,
-    default="transactions:read,reimbursements:read,bills:read",
+    default=DEFAULT_SCOPES,
+    show_default=True,
     help=f"""
-    Comma seperated list of scopes to use. Do not include spaces.
+    Comma separated list of scopes to use. Do not include spaces.
     Available scopes: {", ".join(scope_to_tools_mapping.keys())}
     """,
 )
-def main(scopes: str):
+@click.option(
+    "--transport",
+    type=click.Choice(["stdio", "streamable-http"], case_sensitive=False),
+    default="stdio",
+    show_default=True,
+    help="MCP transport to use.",
+)
+@click.option(
+    "--host",
+    type=click.STRING,
+    default="127.0.0.1",
+    show_default=True,
+    help="Host to bind when using streamable-http.",
+)
+@click.option(
+    "--port",
+    type=click.IntRange(1, 65535),
+    default=8000,
+    show_default=True,
+    help="Port to bind when using streamable-http.",
+)
+@click.option(
+    "--path",
+    type=click.STRING,
+    default="/mcp",
+    show_default=True,
+    help="HTTP path for streamable-http clients.",
+)
+def main(scopes: str, transport: str, host: str, port: int, path: str):
     # register load tools based on scopes
-    scopes = scopes.split(",")
+    scopes = [scope.strip() for scope in scopes.split(",") if scope.strip()]
+    transport = transport.lower()
+
     for scope in scopes:
         if scope not in scope_to_tools_mapping:
             continue
@@ -90,7 +135,10 @@ def main(scopes: str):
 
     ramp_client.connect(scopes)
 
-    server.run(transport="stdio")
+    if transport == "streamable-http":
+        _configure_http_transport(server, host, port, path)
+
+    server.run(transport=transport)
 
 
 if __name__ == "__main__":

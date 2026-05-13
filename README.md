@@ -64,6 +64,17 @@ Run the MCP server from your CLI with:
 RAMP_CLIENT_ID=... RAMP_CLIENT_SECRET=... RAMP_ENV=<demo|prd> uv run ramp-mcp -s <COMMA-SEPARATED-SCOPES>
 ```
 
+By default, the server uses the `stdio` MCP transport for local clients like Claude Desktop. To serve MCP over Streamable HTTP, set `--transport streamable-http` and optionally configure the bind address:
+
+```bash
+RAMP_CLIENT_ID=... RAMP_CLIENT_SECRET=... RAMP_ENV=<demo|prd> uv run ramp-mcp \
+  -s <COMMA-SEPARATED-SCOPES> \
+  --transport streamable-http \
+  --host 127.0.0.1 \
+  --port 8000 \
+  --path /mcp
+```
+
 ## Configuration
 
 ### Usage with Claude Desktop
